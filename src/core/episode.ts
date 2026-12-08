@@ -156,8 +156,9 @@ export async function produce(
 
 	if (opts.publish) {
 		const state = loadState();
-		// Reuse the show if it already exists, even if state.json was lost.
-		const showId = state.showId ?? (await findShow(prefs.show));
+		// Look the show up in whichever account save-to-spotify is logged in to
+		// now. A show id saved in state.json may belong to an earlier account.
+		const showId = await findShow(prefs.show);
 		say('Uploading with save-to-spotify');
 		const up = await upload({
 			file: mp3,

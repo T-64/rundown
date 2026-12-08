@@ -27,6 +27,15 @@ function findBin(): string {
 
 export const BIN = findBin();
 
+// Newer builds of the CLI can print a line of their own before the JSON (for
+// example a `<claude-code-hint …/>` line when they detect Claude Code), so
+// parse from the first line that starts a JSON object.
+function parseJson(stdout: string) {
+	const lines = (stdout ?? '').split('\n');
+	const start = lines.findIndex((l) => l.trimStart().startsWith('{'));
+	return JSON.parse(start < 0 ? '{}' : lines.slice(start).join('\n'));
+}
+
 async function sts(args: string[], timeoutMs = 10 * 60_000) {
 	try {
 		const { stdout } = await run(BIN, ['--json', ...args], {
@@ -34,14 +43,14 @@ async function sts(args: string[], timeoutMs = 10 * 60_000) {
 			maxBuffer: 10_000_000,
 			env: { ...process.env, SAVE_TO_SPOTIFY_NO_UPDATE_CHECK: '1' },
 		});
-		return JSON.parse(stdout || '{}');
+		return parseJson(stdout);
 	} catch (err: any) {
 		if (err.code === 'ENOENT') {
 			throw new Error('save-to-spotify is not installed. See https://github.com/spotify/save-to-spotify#install');
 		}
 		const msg = (() => {
 			try {
-				return JSON.parse(err.stdout).error;
+				return parseJson(err.stdout).error;
 			} catch {
 				return err.stderr?.trim() || err.message;
 			}
